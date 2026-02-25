@@ -53,6 +53,24 @@ async function seedDatabase() {
         order: 1
       }
     ]);
+
+    const [module3] = await db.insert(modules).values({
+      title: "Quantum Computing Basics",
+      description: "Dive into the quantum realm: qubits, superposition, and entanglement.",
+      order: 3
+    }).returning();
+    
+    await db.insert(lessons).values([
+      {
+        moduleId: module3.id,
+        title: "Understanding Qubits",
+        description: "The fundamental unit of quantum information.",
+        instructions: "Unlike classical bits which are 0 or 1, a qubit can be in a superposition of both states. We often represent qubits using vector notation or specialized libraries.\n\n### Task\nFor this simulation, print out the probability amplitudes of a qubit in an equal superposition state: |+⟩ = (1/sqrt(2))|0⟩ + (1/sqrt(2))|1⟩.",
+        initialCode: "// Let's simulate a qubit in superposition\nconst prob0 = 1 / Math.sqrt(2);\nconst prob1 = 1 / Math.sqrt(2);\n\n// Print the probabilities (which should each be 0.5 when squared)\n",
+        solutionCode: "const prob0 = 1 / Math.sqrt(2);\nconst prob1 = 1 / Math.sqrt(2);\nconsole.log('P(0):', prob0 * prob0);\nconsole.log('P(1):', prob1 * prob1);",
+        order: 1
+      }
+    ]);
   }
 }
 
