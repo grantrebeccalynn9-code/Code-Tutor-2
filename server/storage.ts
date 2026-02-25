@@ -1,38 +1,48 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import {
+  modules, lessons, progress,
+  type Module, type Lesson, type Progress,
+  type CreateProgressRequest,
+  type ModuleResponse
+} from "@shared/schema";
+import { eq, asc, and } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getModules(): Promise<ModuleResponse[]>;
+  getLesson(id: number): Promise<Lesson | undefined>;
+  getUserProgress(userId: string): Promise<Progress[]>;
+  saveProgress(data: CreateProgressRequest): Promise<Progress>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async getModules(): Promise<ModuleResponse[]> {
+    const allModules = await db.select().from(modules).orderBy(asc(modules.order));
+    const allLessons = await db.select().from(lessons).orderBy(asc(lessons.order));
+    
+    return allModules.map(m => ({
+      ...m,
+      lessons: allLessons.filter(l => l.moduleId === m.id)
+    }));
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getLesson(id: number): Promise<Lesson | undefined> {
+    const [lesson] = await db.select().from(lessons).where(eq(lessons.id, id));
+    return lesson;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getUserProgress(userId: string): Promise<Progress[]> {
+    return await db.select().from(progress).where(eq(progress.userId, userId));
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async saveProgress(data: CreateProgressRequest): Promise<Progress> {
+    const [existing] = await db.select().from(progress)
+      .where(and(eq(progress.userId, data.userId), eq(progress.lessonId, data.lessonId)));
+      
+    if (existing) return existing;
+
+    const [newProgress] = await db.insert(progress).values(data).returning();
+    return newProgress;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
